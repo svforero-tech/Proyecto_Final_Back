@@ -1,0 +1,178 @@
+@hostAuth = http://127.0.0.1:8001
+@hostEmpleados = http://127.0.0.1:8002
+@hostIncapacidades = http://127.0.0.1:8003
+@hostSeguimiento = http://127.0.0.1:8004
+
+@token = PEGA_AQUI_TU_TOKEN_DE_LOGIN
+
+### ==========================================
+### 1. MS-AUTH (Autenticación y sesión)
+### ==========================================
+
+### Registrar usuario
+POST {{hostAuth}}/api/auth/register
+Content-Type: application/json
+
+{
+  "nombre": "Sara",
+  "apellido": "Rojas",
+  "usuario": "sara.rojas",
+  "correo": "sara@empresa.com",
+  "contrasena": "Password123*"
+}
+
+### Iniciar sesión (copiar data.token a @token)
+POST {{hostAuth}}/api/auth/login
+Content-Type: application/json
+
+{
+  "usuario": "sara.rojas",
+  "contrasena": "Password123*"
+}
+
+### Consultar sesión actual
+GET {{hostAuth}}/api/auth/me
+Authorization: Bearer {{token}}
+
+### Cerrar sesión
+POST {{hostAuth}}/api/auth/logout
+Authorization: Bearer {{token}}
+
+
+### ==========================================
+### 2. MS-EMPLEADOS (Gestión de empleados)
+### ==========================================
+
+### Listar empleados (soporta filtros: ?documento=&area=&estado=)
+GET {{hostEmpleados}}/api/empleados
+Authorization: Bearer {{token}}
+
+### Listar empleados filtrados por área y estado
+GET {{hostEmpleados}}/api/empleados?area=Tecnologia&estado=activo
+Authorization: Bearer {{token}}
+
+### Consultar empleado por ID
+GET {{hostEmpleados}}/api/empleados/1
+Authorization: Bearer {{token}}
+
+### Registrar empleado
+POST {{hostEmpleados}}/api/empleados
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombres": "Carlos Andres",
+  "apellidos": "Mendoza Perez",
+  "documento": "1052345678",
+  "correo": "carlos.mendoza@empresa.com",
+  "telefono": "3104567890",
+  "cargo": "Analista de Soporte",
+  "area": "Tecnologia",
+  "fecha_ingreso": "2025-02-01",
+  "estado": "activo"
+}
+
+### Actualizar empleado
+PUT {{hostEmpleados}}/api/empleados/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "cargo": "Analista Senior de Soporte",
+  "area": "Tecnologia",
+  "telefono": "3109998877"
+}
+
+### Cambiar estado del empleado (activo / inactivo)
+PATCH {{hostEmpleados}}/api/empleados/1/estado
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "estado": "inactivo"
+}
+
+
+### ==========================================
+### 3. MS-INCAPACIDADES (Gestión de incapacidades)
+### ==========================================
+
+### Listar incapacidades (soporta filtros: ?empleado_id=&estado=&tipo=)
+GET {{hostIncapacidades}}/api/incapacidades
+Authorization: Bearer {{token}}
+
+### Filtrar incapacidades por empleado y estado
+GET {{hostIncapacidades}}/api/incapacidades?empleado_id=1&estado=registrada
+Authorization: Bearer {{token}}
+
+### Consultar incapacidad por ID
+GET {{hostIncapacidades}}/api/incapacidades/1
+Authorization: Bearer {{token}}
+
+### Registrar incapacidad
+POST {{hostIncapacidades}}/api/incapacidades
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "empleado_id": 1,
+  "tipo": "enfermedad_general",
+  "diagnostico": "J06.9 - Infeccion respiratoria aguda",
+  "fecha_inicio": "2026-11-10",
+  "fecha_fin": "2026-11-12",
+  "dias": 3,
+  "observaciones": "Reposo domiciliario indicado por EPS",
+  "estado": "registrada"
+}
+
+### Actualizar incapacidad
+PUT {{hostIncapacidades}}/api/incapacidades/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tipo": "enfermedad_general",
+  "diagnostico": "J06.9 - Infeccion respiratoria aguda",
+  "fecha_inicio": "2026-11-10",
+  "fecha_fin": "2026-11-14",
+  "dias": 5,
+  "observaciones": "Prorroga medica adjunta"
+}
+
+### Cambiar estado de incapacidad (registrada, en_revision, aprobada, rechazada, finalizada)
+PATCH {{hostIncapacidades}}/api/incapacidades/1/estado
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "estado": "aprobada"
+}
+
+
+### ==========================================
+### 4. MS-SEGUIMIENTO (Trazabilidad y eventos)
+### ==========================================
+
+### Listar seguimientos (soporta filtros: ?incapacidad_id=&estado_seguimiento=)
+GET {{hostSeguimiento}}/api/seguimientos
+Authorization: Bearer {{token}}
+
+### Consultar historial de seguimiento por incapacidad
+GET {{hostSeguimiento}}/api/seguimientos/incapacidad/1
+Authorization: Bearer {{token}}
+
+### Consultar seguimiento por ID
+GET {{hostSeguimiento}}/api/seguimientos/1
+Authorization: Bearer {{token}}
+
+### Registrar nuevo seguimiento
+POST {{hostSeguimiento}}/api/seguimientos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "incapacidad_id": 1,
+  "fecha_seguimiento": "2026-11-11",
+  "estado_seguimiento": "en_revision",
+  "descripcion": "Se verifica soporte medico y se notifica al area de RRHH"
+}
