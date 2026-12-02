@@ -15,104 +15,43 @@ class IncapacidadController
         $this->repository = new IncapacidadRepository();
     }
 
-    private function jsonResponse(
-        Response $response,
-        array $data,
-        int $status = 200
-    ): Response {
-        $response->getBody()->write(
-            json_encode($data, JSON_UNESCAPED_UNICODE)
-        );
+    private function jsonResponse(Response $response, array $data, int $status = 200): Response
+    {
+        $response->getBody()->write(json_encode($data, JSON_UNESCAPED_UNICODE));
 
         return $response
             ->withHeader('Content-Type', 'application/json')
             ->withStatus($status);
     }
 
-    /**
-     * Comprueba que el empleado exista consultando
-     * el microservicio de empleados.
-     */
-    private function verificarEmpleado(
-        int $empleadoId,
-        string $token
-    ): array {
-        $urlBase = $_ENV['MS_EMPLEADOS_URL']
-            ?? getenv('MS_EMPLEADOS_URL')
-            ?: 'http://localhost:8002';
-
-        $url = rtrim($urlBase, '/') .
-            '/api/empleados/' . $empleadoId;
-
-        $opciones = [
-            'http' => [
-                'method' => 'GET',
-                'header' => [
-                    'Authorization: ' . $token,
-                    'Accept: application/json'
-                ],
-                'timeout' => 5,
-                'ignore_errors' => true
-            ]
-        ];
-
-        $contexto = stream_context_create($opciones);
-
-        $respuesta = @file_get_contents($url, false, $contexto);
-
-        if ($respuesta === false) {
-            return [
-                'error' => 'No fue posible comunicarse con el microservicio de empleados',
-                'status' => 503
-            ];
-        }
-
-        $codigoHttp = 0;
-
-        if (isset($http_response_header[0])) {
-            preg_match(
-                '/\s(\d{3})\s/',
-                $http_response_header[0],
-                $coincidencias
-            );
-
-            $codigoHttp = (int) ($coincidencias[1] ?? 0);
-        }
-
-        $datos = json_decode($respuesta, true);
-
-        if ($codigoHttp === 200 && ($datos['ok'] ?? false)) {
-            return [
-                'ok' => true
-            ];
-        }
-
-        if ($codigoHttp === 404) {
-            return [
-                'error' => 'El empleado indicado no existe',
-                'status' => 400
-            ];
-        }
-
-        if ($codigoHttp === 401 || $codigoHttp === 403) {
-            return [
-                'error' => 'No fue posible validar la sesión en el microservicio de empleados',
-                'status' => $codigoHttp
-            ];
-        }
-
-        return [
-            'error' => 'No se pudo validar el empleado. Intenta nuevamente',
-            'status' => 503
-        ];
+    private function idInvalido(Response $response): Response
+    {
+        return $this->jsonResponse($response, [
+            'ok' => false,
+            'mensaje' => 'El ID de la incapacidad no es válido'
+        ], 400);
     }
 
-    // Listar y buscar incapacidades
+    private function respuestaResultado(Response $response, array $resultado, string $mensajeOk): Response
+    {
+        if (isset($resultado['error'])) {
+            return $this->jsonResponse($response, [
+                'ok' => false,
+                'mensaje' => $resultado['error']
+            ], $resultado['status']);
+        }
+
+        return $this->jsonResponse($response, [
+            'ok' => true,
+            'mensaje' => $mensajeOk,
+            'data' => $resultado['data']
+        ], $resultado['status']);
+    }
+
+    // Listar y buscar (empleado_id, fecha, estado, tipo)
     public function index(Request $request, Response $response): Response
     {
-        $filtros = $request->getQueryParams();
-
-        $incapacidades = $this->repository->listar($filtros);
+        $incapacidades = $this->repository->listar($request->getQueryParams());
 
         return $this->jsonResponse($response, [
             'ok' => true,
@@ -120,13 +59,14 @@ class IncapacidadController
         ]);
     }
 
-    // Consultar una incapacidad por su ID
-    public function show(
-        Request $request,
-        Response $response,
-        array $args
-    ): Response {
+    // Consultar una incapacidad por ID
+    public function show(Request $request, Response $response, array $args): Response
+    {
         $id = (int) ($args['id'] ?? 0);
+
+        if ($id <= 0) {
+            return $this->idInvalido($response);
+        }
 
         $incapacidad = $this->repository->buscarPorId($id);
 
@@ -148,99 +88,62 @@ class IncapacidadController
     {
         $datos = $request->getParsedBody() ?? [];
 
-        $empleadoId = (int) ($datos['empleado_id'] ?? 0);
-
-        if ($empleadoId <= 0) {
-            return $this->jsonResponse($response, [
-                'ok' => false,
-                'mensaje' => 'Debes indicar un empleado válido'
-            ], 400);
-        }
-
-        // Se conserva el token recibido en la solicitud.
-        $token = $request->getHeaderLine('Authorization');
-
-        $validacion = $this->verificarEmpleado(
-            $empleadoId,
-            $token
-        );
-
-        if (isset($validacion['error'])) {
-            return $this->jsonResponse($response, [
-                'ok' => false,
-                'mensaje' => $validacion['error']
-            ], $validacion['status']);
-        }
-
-        // Si el empleado existe, se registra la incapacidad.
         $resultado = $this->repository->crear($datos);
 
-        if (isset($resultado['error'])) {
-            return $this->jsonResponse($response, [
-                'ok' => false,
-                'mensaje' => $resultado['error']
-            ], $resultado['status']);
-        }
-
-        return $this->jsonResponse($response, [
-            'ok' => true,
-            'mensaje' => 'Incapacidad registrada correctamente',
-            'data' => $resultado['data']
-        ], $resultado['status']);
+        return $this->respuestaResultado($response, $resultado, 'Incapacidad registrada correctamente');
     }
 
     // Editar una incapacidad
-    public function update(
-        Request $request,
-        Response $response,
-        array $args
-    ): Response {
+    public function update(Request $request, Response $response, array $args): Response
+    {
         $id = (int) ($args['id'] ?? 0);
+
+        if ($id <= 0) {
+            return $this->idInvalido($response);
+        }
 
         $datos = $request->getParsedBody() ?? [];
 
         $resultado = $this->repository->editar($id, $datos);
 
-        if (isset($resultado['error'])) {
-            return $this->jsonResponse($response, [
-                'ok' => false,
-                'mensaje' => $resultado['error']
-            ], $resultado['status']);
-        }
-
-        return $this->jsonResponse($response, [
-            'ok' => true,
-            'mensaje' => 'Incapacidad actualizada correctamente',
-            'data' => $resultado['data']
-        ]);
+        return $this->respuestaResultado($response, $resultado, 'Incapacidad actualizada correctamente');
     }
 
     // Cambiar el estado de una incapacidad
-    public function cambiarEstado(
-        Request $request,
-        Response $response,
-        array $args
-    ): Response {
+    public function cambiarEstado(Request $request, Response $response, array $args): Response
+    {
         $id = (int) ($args['id'] ?? 0);
 
-        $datos = $request->getParsedBody() ?? [];
+        if ($id <= 0) {
+            return $this->idInvalido($response);
+        }
 
+        $datos = $request->getParsedBody() ?? [];
         $estado = trim((string) ($datos['estado'] ?? ''));
+
+        if ($estado === '') {
+            return $this->jsonResponse($response, [
+                'ok' => false,
+                'mensaje' => 'Debes indicar el nuevo estado'
+            ], 400);
+        }
 
         $resultado = $this->repository->cambiarEstado($id, $estado);
 
-        if (isset($resultado['error'])) {
-            return $this->jsonResponse($response, [
-                'ok' => false,
-                'mensaje' => $resultado['error']
-            ], $resultado['status']);
+        return $this->respuestaResultado($response, $resultado, 'Estado de la incapacidad actualizado correctamente');
+    }
+
+    // Finalizar una incapacidad
+    public function finalizar(Request $request, Response $response, array $args): Response
+    {
+        $id = (int) ($args['id'] ?? 0);
+
+        if ($id <= 0) {
+            return $this->idInvalido($response);
         }
 
-        return $this->jsonResponse($response, [
-            'ok' => true,
-            'mensaje' => 'Estado de la incapacidad actualizado correctamente',
-            'data' => $resultado['data']
-        ]);
+        $resultado = $this->repository->finalizar($id);
+
+        return $this->respuestaResultado($response, $resultado, 'Incapacidad finalizada correctamente');
     }
 }
-

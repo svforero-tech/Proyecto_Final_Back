@@ -23,6 +23,7 @@ class SeguimientoController
             ->withStatus($status);
     }
 
+    // Listar seguimientos (filtros: incapacidad_id, estado)
     public function index(Request $request, Response $response): Response
     {
         $params = $request->getQueryParams();
@@ -34,6 +35,7 @@ class SeguimientoController
         ], 200);
     }
 
+    // Historial completo de una incapacidad
     public function porIncapacidad(Request $request, Response $response, array $args): Response
     {
         $incapacidadId = (int)($args['incapacidad_id'] ?? 0);
@@ -53,6 +55,7 @@ class SeguimientoController
         ], 200);
     }
 
+    // Consultar un seguimiento por ID
     public function show(Request $request, Response $response, array $args): Response
     {
         $id = (int)($args['id'] ?? 0);
@@ -71,16 +74,14 @@ class SeguimientoController
         ], 200);
     }
 
+    // Registrar un seguimiento (el responsable es el usuario del token)
     public function store(Request $request, Response $response): Response
     {
         $body = $request->getParsedBody() ?? [];
         $usuario = $request->getAttribute('usuarioAutenticado');
+        $responsable = $usuario->usuario ?? null;
 
-        if ($usuario && empty($body['usuario_id'])) {
-            $body['usuario_id'] = $usuario->id;
-        }
-
-        $resultado = $this->repository->crear($body);
+        $resultado = $this->repository->crear($body, $responsable);
 
         if (isset($resultado['error'])) {
             return $this->jsonResponse($response, [

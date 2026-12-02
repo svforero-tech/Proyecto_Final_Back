@@ -17,52 +17,77 @@ class AuthMiddleware
         }
 
         $authHeader = $request->getHeaderLine('Authorization');
+
         $token = str_starts_with($authHeader, 'Bearer ')
             ? trim(substr($authHeader, 7))
             : trim($authHeader);
 
         if ($token === '') {
-            return $this->unauthorizedResponse('Token de autenticación requerido');
+            return $this->jsonResponse(
+                'Token de autenticación requerido',
+                401
+            );
         }
 
-        $authDbName = $_ENV['DB_AUTH_DATABASE'] ?? getenv('DB_AUTH_DATABASE') ?: 'ms-auth_db';
-        $dbHost = $_ENV['DB_HOST'] ?? getenv('DB_HOST') ?: '127.0.0.1';
-        $dbPort = $_ENV['DB_PORT'] ?? getenv('DB_PORT') ?: '3306';
-        $dbUser = $_ENV['DB_USERNAME'] ?? getenv('DB_USERNAME') ?: 'root';
-        $dbPass = $_ENV['DB_PASSWORD'] ?? getenv('DB_PASSWORD') ?: '';
+        try {
+            $authDbName = $_ENV['DB_AUTH_DATABASE']
+                ?? getenv('DB_AUTH_DATABASE')
+                ?: 'ms-auth_db';
 
-        $capsule = Capsule::instance();
-        $capsule->addConnection([
-            'driver'    => 'mysql',
-            'host'      => $dbHost,
-            'port'      => $dbPort,
-            'database'  => $authDbName,
-            'username'  => $dbUser,
-            'password'  => $dbPass,
-            'charset'   => 'utf8mb4',
-            'collation' => 'utf8mb4_unicode_ci',
-            'prefix'    => '',
-        ], 'auth_check');
+            $dbHost = $_ENV['DB_HOST'] ?? getenv('DB_HOST') ?: '127.0.0.1';
+            $dbPort = $_ENV['DB_PORT'] ?? getenv('DB_PORT') ?: '3306';
+            $dbUser = $_ENV['DB_USERNAME'] ?? getenv('DB_USERNAME') ?: 'root';
+            $dbPass = $_ENV['DB_PASSWORD'] ?? getenv('DB_PASSWORD') ?: '';
 
-        $usuario = $capsule->getConnection('auth_check')
-            ->table('usuarios')
-            ->where('token', $token)
-            ->where('sesion_activa', true)
-            ->where('estado', 'activo')
-            ->first();
+            $capsule = Capsule::instance();
 
-        if (!$usuario) {
-            return $this->unauthorizedResponse('Token inválido o sesión inactiva');
+            $capsule->addConnection([
+                'driver'    => 'mysql',
+                'host'      => $dbHost,
+                'port'      => $dbPort,
+                'database'  => $authDbName,
+                'username'  => $dbUser,
+                'password'  => $dbPass,
+                'charset'   => 'utf8mb4',
+                'collation' => 'utf8mb4_unicode_ci',
+                'prefix'    => '',
+            ], 'auth_check');
+
+            $usuario = $capsule->getConnection('auth_check')
+                ->table('usuarios')
+                ->where('token', $token)
+                ->where('sesion_activa', true)
+                ->where('estado', 'activo')
+                ->first();
+
+            if (!$usuario) {
+                return $this->jsonResponse(
+                    'Token inválido o sesión inactiva',
+                    401
+                );
+            }
+
+            $request = $request->withAttribute(
+                'usuarioAutenticado',
+                $usuario
+            );
+
+            return $handler->handle($request);
+
+        } catch (\Throwable $e) {
+            return $this->jsonResponse(
+                'No fue posible validar la autenticación',
+                503
+            );
         }
-
-        $request = $request->withAttribute('usuarioAutenticado', $usuario);
-
-        return $handler->handle($request);
     }
 
-    private function unauthorizedResponse(string $mensaje): Response
-    {
+    private function jsonResponse(
+        string $mensaje,
+        int $status
+    ): Response {
         $response = new SlimResponse();
+
         $response->getBody()->write(json_encode([
             'ok' => false,
             'mensaje' => $mensaje
@@ -70,6 +95,6 @@ class AuthMiddleware
 
         return $response
             ->withHeader('Content-Type', 'application/json')
-            ->withStatus(401);
+            ->withStatus($status);
     }
 }

@@ -10,9 +10,9 @@ class Seguimiento extends Model
 
     protected $fillable = [
         'incapacidad_id',
-        'usuario_id',
-        'fecha_seguimiento',
-        'estado_seguimiento',
-        'descripcion'
+        'fecha',
+        'comentario',
+        'estado',
+        'usuario_responsable'
     ];
 }
