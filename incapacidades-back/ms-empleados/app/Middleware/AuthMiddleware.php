@@ -39,7 +39,9 @@ class AuthMiddleware
             $dbUser = $_ENV['DB_USERNAME'] ?? getenv('DB_USERNAME') ?: 'root';
             $dbPass = $_ENV['DB_PASSWORD'] ?? getenv('DB_PASSWORD') ?: '';
 
-            $capsule = Capsule::instance();
+            // Este microservicio usa una conexión independiente para validar el token.
+            // Capsule::instance() no existe en la versión instalada de Eloquent.
+            $capsule = new Capsule();
 
             $capsule->addConnection([
                 'driver'    => 'mysql',
