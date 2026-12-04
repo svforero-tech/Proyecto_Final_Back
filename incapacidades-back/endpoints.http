@@ -1,14 +1,37 @@
+# Requiere la extensión REST Client de VS Code.
+# Inicia primero los cuatro microservicios según README.md.
+# Ejecuta login, copia data.token y reemplaza @token.
+
 @hostAuth = http://127.0.0.1:8001
 @hostEmpleados = http://127.0.0.1:8002
 @hostIncapacidades = http://127.0.0.1:8003
 @hostSeguimiento = http://127.0.0.1:8004
 @token = PEGA_AQUI_EL_TOKEN_DE_LOGIN
+@empleadoId = 1
+@incapacidadId = 1
+@seguimientoId = 1
 
-### Auth
+### ============================================================
+### AUTENTICACIÓN
+### ============================================================
+
+### Login: copia data.token de la respuesta y actualiza @token
 POST {{hostAuth}}/api/auth/login
 Content-Type: application/json
 
-{"usuario":"admin","contrasena":"admin123"}
+{
+  "usuario": "admin",
+  "contrasena": "admin123"
+}
+
+### Login usando correo
+POST {{hostAuth}}/api/auth/login
+Content-Type: application/json
+
+{
+  "correo": "admin@empresa.com",
+  "contrasena": "admin123"
+}
 
 ### Validar sesión
 GET {{hostAuth}}/api/auth/validar
@@ -18,71 +41,147 @@ Authorization: Bearer {{token}}
 POST {{hostAuth}}/api/auth/logout
 Authorization: Bearer {{token}}
 
-### Empleados: listar y filtrar
+### ============================================================
+### EMPLEADOS — puerto 8002
+### ============================================================
+
+### Listar todos los empleados
+GET {{hostEmpleados}}/api/empleados
+Authorization: Bearer {{token}}
+
+### Listar y filtrar empleados
 GET {{hostEmpleados}}/api/empleados?area=Tecnologia&estado=activo
 Authorization: Bearer {{token}}
 
-### Empleados: crear
+### Consultar un empleado por ID
+GET {{hostEmpleados}}/api/empleados/{{empleadoId}}
+Authorization: Bearer {{token}}
+
+### Crear empleado
 POST {{hostEmpleados}}/api/empleados
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"nombres":"Carlos Andres","apellidos":"Mendoza Perez","documento":"1052345678","correo":"carlos.mendoza@empresa.com","telefono":"3104567890","cargo":"Analista","area":"Tecnologia","fecha_ingreso":"2025-02-01","estado":"activo"}
+{
+  "nombres": "Carlos Andres",
+  "apellidos": "Mendoza Perez",
+  "documento": "1052345678",
+  "correo": "carlos.mendoza@empresa.com",
+  "telefono": "3104567890",
+  "cargo": "Analista",
+  "area": "Tecnologia",
+  "fecha_ingreso": "2025-02-01",
+  "estado": "activo"
+}
 
-### Empleados: editar
-PUT {{hostEmpleados}}/api/empleados/1
+### Editar empleado
+PUT {{hostEmpleados}}/api/empleados/{{empleadoId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"cargo":"Analista Senior","area":"Tecnologia","telefono":"3109998877"}
+{
+  "cargo": "Analista Senior",
+  "area": "Tecnologia",
+  "telefono": "3109998877"
+}
 
-### Empleados: cambiar estado
-PATCH {{hostEmpleados}}/api/empleados/1/estado
+### Cambiar estado de empleado
+PATCH {{hostEmpleados}}/api/empleados/{{empleadoId}}/estado
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"estado":"inactivo"}
+{
+  "estado": "inactivo"
+}
 
-### Incapacidades: listar y filtrar
-GET {{hostIncapacidades}}/api/incapacidades?empleado_id=1&estado=registrada&fecha=2026-11-10
+### ============================================================
+### INCAPACIDADES — puerto 8003
+### ============================================================
+
+### Listar todas las incapacidades
+GET {{hostIncapacidades}}/api/incapacidades
 Authorization: Bearer {{token}}
 
-### Incapacidades: crear (los días se calculan en backend)
+### Listar y filtrar incapacidades
+GET {{hostIncapacidades}}/api/incapacidades?empleado_id={{empleadoId}}&estado=registrada&fecha=2026-11-10&tipo=enfermedad_general
+Authorization: Bearer {{token}}
+
+### Consultar una incapacidad por ID
+GET {{hostIncapacidades}}/api/incapacidades/{{incapacidadId}}
+Authorization: Bearer {{token}}
+
+### Crear incapacidad (dias_incapacidad se calcula en backend)
 POST {{hostIncapacidades}}/api/incapacidades
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"empleado_id":1,"tipo":"enfermedad_general","diagnostico_general":"Infeccion respiratoria","entidad_medica":"Clinica Central","fecha_inicio":"2026-11-10","fecha_fin":"2026-11-12","observaciones":"Reposo domiciliario","estado":"registrada"}
+{
+  "empleado_id": 1,
+  "tipo": "enfermedad_general",
+  "diagnostico_general": "Infeccion respiratoria",
+  "entidad_medica": "Clinica Central",
+  "fecha_inicio": "2026-11-10",
+  "fecha_fin": "2026-11-12",
+  "observaciones": "Reposo domiciliario",
+  "estado": "registrada"
+}
 
-### Incapacidades: editar
-PUT {{hostIncapacidades}}/api/incapacidades/1
+### Editar incapacidad
+PUT {{hostIncapacidades}}/api/incapacidades/{{incapacidadId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"tipo":"enfermedad_general","diagnostico_general":"Infeccion respiratoria","entidad_medica":"Clinica Central","fecha_inicio":"2026-11-10","fecha_fin":"2026-11-14","observaciones":"Prorroga medica"}
+{
+  "tipo": "enfermedad_general",
+  "diagnostico_general": "Infeccion respiratoria",
+  "entidad_medica": "Clinica Central",
+  "fecha_inicio": "2026-11-10",
+  "fecha_fin": "2026-11-14",
+  "observaciones": "Prorroga medica"
+}
 
-### Incapacidades: cambiar estado
-PATCH {{hostIncapacidades}}/api/incapacidades/1/estado
+### Cambiar estado de incapacidad
+PATCH {{hostIncapacidades}}/api/incapacidades/{{incapacidadId}}/estado
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"estado":"aprobada"}
+{
+  "estado": "aprobada"
+}
 
-### Incapacidades: finalizar
-PATCH {{hostIncapacidades}}/api/incapacidades/1/finalizar
+### Finalizar incapacidad
+PATCH {{hostIncapacidades}}/api/incapacidades/{{incapacidadId}}/finalizar
 Authorization: Bearer {{token}}
 
-### Seguimiento: listar
-GET {{hostSeguimiento}}/api/seguimientos?incapacidad_id=1&estado=en_revision
+### ============================================================
+### SEGUIMIENTO — puerto 8004
+### ============================================================
+
+### Listar todos los seguimientos
+GET {{hostSeguimiento}}/api/seguimientos
 Authorization: Bearer {{token}}
 
-### Seguimiento: historial de una incapacidad
-GET {{hostSeguimiento}}/api/seguimientos/incapacidad/1
+### Listar seguimientos con filtros
+GET {{hostSeguimiento}}/api/seguimientos?incapacidad_id={{incapacidadId}}&estado=en_revision
 Authorization: Bearer {{token}}
 
-### Seguimiento: registrar
+### Historial de una incapacidad
+GET {{hostSeguimiento}}/api/seguimientos/incapacidad/{{incapacidadId}}
+Authorization: Bearer {{token}}
+
+### Consultar un seguimiento por ID
+GET {{hostSeguimiento}}/api/seguimientos/{{seguimientoId}}
+Authorization: Bearer {{token}}
+
+### Registrar seguimiento
+# El responsable se obtiene automáticamente del usuario del token.
 POST {{hostSeguimiento}}/api/seguimientos
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{"incapacidad_id":1,"fecha":"2026-11-11","estado":"en_revision","comentario":"Se verifica soporte medico y se notifica al area de RRHH"}
+{
+  "incapacidad_id": 1,
+  "fecha": "2026-11-11",
+  "estado": "en_revision",
+  "comentario": "Se verifica soporte medico y se notifica al area de RRHH"
+}
